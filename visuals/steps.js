@@ -15,6 +15,15 @@ export function stepLines({ fen, tree, ranked = [], locked, outcome, opponent },
     ranked.indexOf(r) + 1 + ". " + name(r.move) + ": value " + pc(r.value) +
     " (average " + pc(r.mean) + ", worst " + pc(r.worst) + ")" +
     (impossible(r).length ? ". Impossible after " + impossible(r).join(", ") : "");
+  // "Softmax" weights, written relative to the best reply (same result, smaller numbers)
+  const top = Math.max(...tree.map((l) => l.score));
+  const power = (l) => Math.exp((l.score - top) / 0.05);
+  const powers = tree.reduce((s, l) => s + power(l), 0);
+  const equal = tree.every((l) => l.weight === tree[0].weight);
+  const backup = (r) =>
+    r.legalWorst === Infinity || r.legalMean === undefined || !r.how.some((h, i) => h !== "impossible" && tree[i].over === undefined)
+      ? "never legal after these replies, so " + pc(0)
+      : pc(r.legalMean) + " − 0.25 × (" + pc(r.legalMean) + " − " + pc(r.legalWorst) + ") = " + pc(r.backupValue);
   const out = [];
 
   if (hover?.green) {
@@ -22,6 +31,7 @@ export function stepLines({ fen, tree, ranked = [], locked, outcome, opponent },
     const line = tree[i];
     out.push("#If " + them + " played " + san(fen, line.move),
       "Win chance for " + them + ": " + pc(line.score) + ". Weight in the average: " + pc(line.weight),
+      equal ? "Weight = 1 / " + tree.length : "Weight = " + power(line).toFixed(3) + " / " + powers.toFixed(3),
       "#Best answers found");
     if (!line.answers.length) out.push("The game ends here, so there is no answer.");
     line.answers.forEach((a) => out.push(san(line.fen, a.move) + ": " + pc(a.score)));
@@ -37,18 +47,31 @@ export function stepLines({ fen, tree, ranked = [], locked, outcome, opponent },
     out.push("#Result",
       "Value = average − 0.25 × (average − worst)",
       pc(r.mean) + " − 0.25 × (" + pc(r.mean) + " − " + pc(r.worst) + ") = " + pc(r.value),
-      "Rank " + (ranked.indexOf(r) + 1) + " of " + ranked.length + ". Weighted random chance: " + chance(r));
+      "Rank " + (ranked.indexOf(r) + 1) + " of " + ranked.length + ". Weighted random chance: " + chance(r),
+      "Chance = value⁴ / sum of all values⁴",
+      "#If used as a backup",
+      "Only replies where it is legal count:",
+      backup(r));
   } else {
     out.push("#1. Guess the replies",
-      "Stockfish picks the likeliest moves of " + them + " and each gets a weight:");
-    tree.forEach((l) => out.push(san(fen, l.move) + ": win chance " + pc(l.score) + ", weight " + pc(l.weight)));
+      "Stockfish picks the likeliest moves of " + them + " and each gets a weight.",
+      "Win chance p = 1 / (1 + e^(−centipawns / 250)); a forced mate is 100% or 0%.",
+      equal
+        ? "Equal weights: each reply gets 1 / " + tree.length + "."
+        : "Weight = e^((p − best p) / 0.05) / sum of these powers, with p from 0 to 1.");
+    tree.forEach((l) => out.push(san(fen, l.move) + ": p = " + pc(l.score) +
+      (equal ? "" : ", " + power(l).toFixed(3) + " / " + powers.toFixed(3)) + ", weight " + pc(l.weight)));
     out.push("#2. Find answers to each reply");
     tree.forEach((l) => out.push(san(fen, l.move) + ": " +
       (l.answers.map((a) => san(l.fen, a.move)).join(", ") || "game over")));
     out.push("#3. Test every answer against every reply",
       "Value = average − 0.25 × (average − worst). An impossible premove counts as the best normal answer to that reply.");
     ranked.forEach((r) => out.push(row(r)));
-    out.push("#4. Lock a premove");
+    out.push("#4. Lock a premove",
+      "Best: the highest value. Weighted random: chance = value⁴ / sum of all values⁴.",
+      "Backups are ordered by backup value: the same formula, using only replies where the move is legal.");
+    [...ranked].sort((a, b) => b.backupValue - a.backupValue)
+      .forEach((r, i) => out.push("Backup " + (i + 1) + ". " + name(r.move) + ": " + pc(r.backupValue)));
     const pick = ranked.find((r) => r.move === locked);
     if (pick)
       out.push("Locked " + name(locked) + " (rank " + (ranked.indexOf(pick) + 1) +

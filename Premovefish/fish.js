@@ -76,7 +76,16 @@ export async function premoveRound(fen, depth, options, engine, shouldStop) {
     // Weighted average, pulled a quarter of the way towards the worst case
     const mean = values.reduce((sum, v, i) => sum + v * lines[i].weight, 0);
     const worst = Math.min(...values);
-    ranked.push({ move, value: mean - 0.25 * (mean - worst), mean, worst, values, how });
+    // A backup is only played where it is legal, so judge it on those replies alone
+    const legal = lines
+      .map((line, i) => ({ value: values[i], weight: line.weight, i }))
+      .filter(({ i }) => lines[i].over === undefined && how[i] !== "impossible");
+    const share = legal.reduce((sum, l) => sum + l.weight, 0);
+    const legalMean = legal.reduce((sum, l) => sum + l.value * l.weight, 0) / (share || 1);
+    const legalWorst = Math.min(...legal.map((l) => l.value));
+    const backupValue = share ? legalMean - 0.25 * (legalMean - legalWorst) : 0;
+    const value = mean - 0.25 * (mean - worst);
+    ranked.push({ move, value, backupValue, legalMean, legalWorst, mean, worst, values, how });
   }
   ranked.sort((a, b) => b.value - a.value);
   return { ranked, tree: lines, best: replies[0] };
@@ -90,6 +99,9 @@ export function choose(ranked, random) {
   return ranked.find((r, i) => (roll -= weights[i]) <= 0)?.move;
 }
 
+// The order in which backups are tried
+const backupOrder = (ranked) => [...ranked].sort((a, b) => b.backupValue - a.backupValue);
+
 // Turns a finished premove calculation into the move to play, or null
 // `move` can be passed in if the caller has already chosen the premove
 export function pickPremove(
@@ -101,7 +113,7 @@ export function pickPremove(
 ) {
   if (move && after(position, move)) return { move, kind: "premove" };
   if (fallback !== "next") return null;
-  const backup = ranked?.find((r) => after(position, r.move));
+  const backup = backupOrder(ranked ?? []).find((r) => after(position, r.move));
   return backup ? { move: backup.move, kind: "next-best premove" } : null;
 }
 
@@ -113,7 +125,7 @@ export function explain(ranked, position, locked, fallback) {
   const out = [name(locked) + " was impossible after the reply."];
   if (fallback !== "next")
     return [...out, "Setting: make a normal Stockfish move instead."];
-  for (const r of ranked) {
+  for (const r of backupOrder(ranked)) {
     if (after(position, r.move))
       return [...out, "Next-best legal premove: " + name(r.move) + ", played."];
     if (r.move !== locked) out.push(name(r.move) + " was also impossible, skipped.");
