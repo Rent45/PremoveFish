@@ -9,7 +9,6 @@ const svg = document.getElementById("arrows");
 const info = document.getElementById("arrowInfo");
 let data = null; // { fen, tree, white: is White at the bottom, sign: +1 if the human is White }
 let hover = null;
-let shown = []; // arrows on screen, for hover detection
 let pinned = null; // a clicked arrow stays selected, so its steps can be scrolled
 
 // The Steps button and panel go right under the list of likely moves
@@ -70,7 +69,6 @@ const strength = (answer, line) =>
 
 function render() {
   svg.innerHTML = info.innerHTML = "";
-  shown = [];
   drawSteps();
   if (!data) return;
   const { tree, fen, sign } = data;
@@ -114,7 +112,6 @@ function draw(move, green, opacity, gold) {
     `<path transform="translate(${x1} ${y1}) rotate(${angle})" fill="${color}" opacity="${opacity}"
       d="M0 -.07H${length - 0.35}V-.2L${length} 0L${length - 0.35} .2V.07H0Z"/>`,
   );
-  shown.push({ move, green, x1, y1, x2, y2 });
 }
 
 function describe(tree, fen, sign) {
@@ -164,25 +161,41 @@ function setHover(next) {
   render();
 }
 
-function arrowAt(event) {
+const same = (a, b) => a?.move === b?.move && a?.green === b?.green;
+
+// Every arrow of this turn under the pointer, shortest first among equally near ones.
+// Built from the data, so arrows hidden by the current selection are still found.
+function arrowsAt(event) {
   const box = boardEl.getBoundingClientRect();
   const x = ((event.clientX - box.left) / box.width) * 8;
   const y = ((event.clientY - box.top) / box.height) * 8;
-  let best = null,
-    nearest = 0.2;
-  for (const a of shown) {
-    const d = distance(x, y, a);
-    if (d <= nearest) [best, nearest] = [a, d];
-  }
-  return best && { move: best.move, green: best.green };
+  const reds = new Set(data.tree.flatMap((l) => l.answers.map((a) => a.move)));
+  if (data.locked) reds.add(data.locked);
+  return [
+    ...data.tree.map((l) => ({ move: l.move, green: true })),
+    ...[...reds].map((move) => ({ move, green: false })),
+  ]
+    .map((arrow) => {
+      const [x1, y1] = point(arrow.move.slice(0, 2)),
+        [x2, y2] = point(arrow.move.slice(2, 4));
+      const d = distance(x, y, { x1, y1, x2, y2 });
+      return { ...arrow, d, length: Math.hypot(x2 - x1, y2 - y1) };
+    })
+    .filter((a) => a.d <= 0.2)
+    .sort((a, b) => Math.round(a.d * 10) - Math.round(b.d * 10) || a.length - b.length);
 }
+
 function point_at(event) {
-  if (data && !event.buttons) setHover(arrowAt(event) ?? pinned);
+  if (!data || event.buttons) return;
+  const hits = arrowsAt(event);
+  setHover(hits.find((a) => same(a, pinned)) ?? hits[0] ?? pinned);
 }
 boardEl.parentElement.addEventListener("pointermove", point_at);
 boardEl.parentElement.addEventListener("pointerdown", (event) => {
   if (!data) return;
-  pinned = arrowAt(event) ?? null;
+  // Each click selects the next arrow in the pile, and the last click releases it
+  const hits = arrowsAt(event);
+  pinned = hits[hits.findIndex((a) => same(a, pinned)) + 1] ?? null;
   setHover(pinned);
 });
 boardEl.parentElement.addEventListener("pointerleave", (event) => {

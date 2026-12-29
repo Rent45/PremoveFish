@@ -57,7 +57,7 @@ export function stepLines({ fen, tree, ranked = [], locked, outcome, opponent },
       out.push("Not locked yet. The top candidate is " + name(ranked[0].move) +
         "; with weighted random any candidate can be drawn.");
     if (outcome) out.push("#5. After the reply", ...outcome);
-    out.push("Hover or click an arrow to see one move in detail.");
+    out.push("Hover an arrow for details. Click again to reach arrows underneath.");
   }
   return out;
 }
