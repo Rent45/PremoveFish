@@ -65,16 +65,18 @@ function render() {
     else if (hover) opacity = answersHover ? opacity : 0;
     if (opacity) draw(line.move, true, opacity);
   }
+  // Review mode: the locked premove goes on top, in gold
+  if (data.locked) draw(data.locked, false, 0.95, "#f5b400");
   describe(tree, fen, sign);
 }
 
 // An arrow is drawn pointing right, then moved and rotated into place
-function draw(move, green, opacity) {
+function draw(move, green, opacity, gold) {
   const [x1, y1] = point(move.slice(0, 2)),
     [x2, y2] = point(move.slice(2, 4));
   const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
   const length = Math.hypot(x2 - x1, y2 - y1);
-  const color = green ? "#15803d" : "#c62828";
+  const color = gold ?? (green ? "#15803d" : "#c62828");
   svg.insertAdjacentHTML(
     "beforeend",
     `<path transform="translate(${x1} ${y1}) rotate(${angle})" fill="${color}" opacity="${opacity}"

@@ -38,6 +38,11 @@
           <span id="evalValue">0.00</span>
         </div>
         <div id="arrowInfo"></div>
+        <div id="reviewBar" hidden>
+          <button id="prev" title="Earlier turn">◀</button>
+          <button id="next" title="Later turn">▶</button>
+          <button id="live">Back to game</button>
+        </div>
         <ol id="history"></ol>
         <button id="reset">New game</button>
         <div class="scroll">
@@ -157,6 +162,12 @@
         It picks your most likely moves, finds its 5 best answers to each, and tests every
         answer against all of your moves. It prefers moves that do well on average without
         being disastrous in the worst case. Longer thinking means deeper calculation.
+      </p>
+      <h3>Review mode</h3>
+      <p>
+        Click a move in the history (or use ◀ ▶) to see what the fish was thinking before
+        that turn. The gold arrow is the premove it locked in. You can do this on your
+        turn or after the game.
       </p>
       <h3>Settings</h3>
       <ul>

@@ -238,3 +238,11 @@ html,
 body {
   overflow-x: hidden;
 }
+
+/* Review mode */
+#history li span { cursor: pointer; }
+#history li span.reviewed { background: #ffe58a; }
+#reviewBar { display: flex; gap: 8px; }
+#reviewBar[hidden] { display: none; }
+#reviewBar button { letter-spacing: 1px; margin-bottom: 8px; }
+#reviewBar button { flex: 1; min-width: 0; }

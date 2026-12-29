@@ -6,7 +6,7 @@ import { Chessground } from "https://cdn.jsdelivr.net/npm/@lichess-org/chessgrou
 import { setArrows } from "./visuals/arrows.js";
 import { fillHeaders, exportPgn } from "./Premovefish/pgn.js";
 import { createEngine } from "./Premovefish/engine.js";
-import { premoveRound, pickPremove, STOPPED } from "./Premovefish/fish.js";
+import { premoveRound, pickPremove, choose, STOPPED } from "./Premovefish/fish.js";
 
 const engine = createEngine(new Worker("Stockfish/stockfish-19-lite-single.js"));
 const game = new Chess();
@@ -90,14 +90,19 @@ function drawHistory() {
   list.innerHTML = "";
   for (let i = 0; i < moves.length; i += 2) {
     const row = document.createElement("li");
-    for (const move of moves.slice(i, i + 2)) {
+    for (const [j, move] of moves.slice(i, i + 2).entries()) {
       const cell = document.createElement("span");
       cell.textContent = move;
+      const ply = i + j; // half-move number, counted from 0
+      // Your move and the fish's answer to it both open the same turn
+      cell.onclick = () => openReview(turns[ply] ? ply : ply - 1);
+      if (reviewing !== null && (ply === reviewing || ply === reviewing + 1))
+        cell.className = "reviewed";
       row.appendChild(cell);
     }
     list.appendChild(row);
   }
-  list.scrollTop = list.scrollHeight;
+  if (reviewing === null) list.scrollTop = list.scrollHeight;
 }
 
 function update() {
@@ -128,11 +133,10 @@ const fishTurn = () =>
     ? playerColor === "black"
     : !game.isGameOver() && game.turn() !== playerColor[0];
 
-function showExtras() {
-  document.getElementById("eval").hidden = !settings.evalBar;
-  if (session?.best) {
+function showEval(best) {
+  if (best) {
     const sign = playerColor === "white" ? 1 : -1;
-    const { score, cp, mate } = session.best;
+    const { score, cp, mate } = best;
     const pawns = (cp * sign) / 100;
     document.getElementById("evalFill").style.width =
       100 * (sign === 1 ? score : 1 - score) + "%";
@@ -141,6 +145,12 @@ function showExtras() {
         ? (mate * sign > 0 ? "+M" : "-M") + Math.abs(mate)
         : (pawns > 0 ? "+" : "") + pawns.toFixed(2);
   }
+}
+
+function showExtras() {
+  document.getElementById("eval").hidden = !settings.evalBar;
+  if (reviewing !== null) return showReview();
+  showEval(session?.best);
   const visible = settings.considered && session?.tree && !session.moved;
   setArrows(
     visible
@@ -153,6 +163,80 @@ function showExtras() {
       : null,
   );
 }
+
+// Review mode: what the fish was thinking on earlier turns
+let turns = {}; // half-move number of your move -> saved calculation
+let reviewing = null; // the turn on screen, or null during live play
+
+function saveTurn(current, locked, played) {
+  if (!current.tree) return;
+  turns[current.ply] = {
+    fen: current.fen,
+    tree: current.tree,
+    best: current.best,
+    depth: current.depth,
+    yours: game.history()[current.ply],
+    locked,
+    played,
+  };
+}
+
+function openReview(ply) {
+  // Not while the fish is about to move
+  if (!turns[ply] || (!game.isGameOver() && game.turn() !== playerColor[0])) return;
+  reviewing = ply;
+  drawHistory();
+  showReview();
+}
+
+function showReview() {
+  const turn = turns[reviewing];
+  const sign = playerColor === "white" ? 1 : -1;
+  ground.set({
+    fen: turn.fen,
+    lastMove: undefined,
+    check: false,
+    turnColor: playerColor,
+    movable: { dests: new Map() },
+  });
+  document.getElementById("reviewBar").hidden = false;
+  document.getElementById("eval").hidden = !settings.evalBar;
+  showEval(turn.best);
+  const { locked } = turn;
+  setArrows({ fen: turn.fen, tree: turn.tree, white: sign === 1, sign, locked });
+
+  // The premove may be illegal after your move, so it is written as two squares
+  const premove = locked ? locked.slice(0, 2) + "→" + locked.slice(2, 4) : "none";
+  statusEl.textContent = "Reviewing move " + (Math.floor(reviewing / 2) + 1) + ".";
+  fishInfo.textContent =
+    "Depth " + turn.depth + ". Premove: " + premove + ". You played " + turn.yours +
+    "." + (turn.played ? " " + turn.played : "");
+}
+
+function closeReview() {
+  if (reviewing === null) return;
+  reviewing = null;
+  document.getElementById("reviewBar").hidden = true;
+  fishInfo.textContent = "";
+  update();
+  showExtras();
+}
+
+function stepReview(direction) {
+  if (reviewing === null) return;
+  const plies = Object.keys(turns).map(Number);
+  const next = plies[plies.indexOf(reviewing) + direction];
+  if (next !== undefined) openReview(next);
+}
+
+document.getElementById("prev").onclick = () => stepReview(-1);
+document.getElementById("next").onclick = () => stepReview(1);
+document.getElementById("live").onclick = closeReview;
+document.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "SELECT") return;
+  if (event.key === "ArrowLeft") stepReview(-1);
+  if (event.key === "ArrowRight") stepReview(1);
+});
 
 // Runs while the human thinks
 function startThinking() {
@@ -168,6 +252,7 @@ function startThinking() {
   // Stop for a new game, or once you have moved and the fish is deep enough
   const shouldStop = () =>
     current.cancelled || (current.moved && current.depth >= current.needed);
+  current.ply = game.history().length;
   session = current;
 
   // Iterative deepening: depth 1, 2, 3... keeping the last complete round.
@@ -179,7 +264,7 @@ function startThinking() {
       current.depth = depth;
       current.tree = result.tree;
       current.best = result.best;
-      if (!current.moved) {
+      if (!current.moved && reviewing === null) {
         fishInfo.textContent = "Premove ready at depth " + depth + ".";
         showExtras();
       }
@@ -198,16 +283,20 @@ async function fishMove() {
     if (current.depth >= current.needed) engine.stop();
     await current.done;
     if (current.cancelled) return;
+    const random = settings.choice === "random";
+    const locked = choose(current.ranked ?? [], random);
     const picked = pickPremove(
       current.ranked,
       position,
-      settings.choice === "random",
+      random,
       settings.fallback,
+      locked,
     );
     if (picked) {
       move = picked.move;
       note = "Played a " + picked.kind + " (depth " + current.depth + ").";
     }
+    saveTurn(current, locked, note ?? "The premove was impossible.");
   }
   if (!move) {
     const depth = settings.mode === "fixed" ? Number(settings.fixedDepth) : 12;
@@ -247,7 +336,10 @@ async function onMove(from, to) {
   update();
   setArrows(null);
   if (!game.isGameOver()) fishMove();
-  else if (session) session.cancelled = true;
+  else if (session) {
+    session.cancelled = true;
+    saveTurn(session); // your final move can be reviewed too
+  }
 }
 
 let startTime, round = 0; // for the PGN headers
@@ -261,6 +353,9 @@ function newGame() {
     session = null;
   }
   game.reset();
+  turns = {};
+  reviewing = null;
+  document.getElementById("reviewBar").hidden = true;
   fishInfo.textContent = "";
   chooseColor();
   update();

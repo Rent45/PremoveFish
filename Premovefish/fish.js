@@ -84,8 +84,14 @@ export function choose(ranked, random) {
 }
 
 // Turns a finished premove calculation into the move to play, or null
-export function pickPremove(ranked, position, random, fallback) {
-  const move = choose(ranked ?? [], random);
+// `move` can be passed in if the caller has already chosen the premove
+export function pickPremove(
+  ranked,
+  position,
+  random,
+  fallback,
+  move = choose(ranked ?? [], random),
+) {
   if (move && after(position, move)) return { move, kind: "premove" };
   if (fallback !== "next") return null;
   const backup = ranked?.find((r) => after(position, r.move));
