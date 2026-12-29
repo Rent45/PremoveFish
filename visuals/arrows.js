@@ -2,6 +2,7 @@
 // Green: your likely moves. Red: the fish’s answers.
 
 import { after } from "../Premovefish/fish.js";
+import { stepLines } from "./steps.js";
 
 const boardEl = document.getElementById("board");
 const svg = document.getElementById("arrows");
@@ -9,10 +10,40 @@ const info = document.getElementById("arrowInfo");
 let data = null; // { fen, tree, white: is White at the bottom, sign: +1 if the human is White }
 let hover = null;
 let shown = []; // arrows on screen, for hover detection
+let pinned = null; // a clicked arrow stays selected, so its steps can be scrolled
+
+// The Steps button and panel go right under the list of likely moves
+info.insertAdjacentHTML(
+  "afterend",
+  '<button id="stepsButton" hidden>Show steps</button><div id="steps" hidden></div>',
+);
+const stepsButton = document.getElementById("stepsButton");
+const steps = document.getElementById("steps");
+let open = false;
+stepsButton.onclick = () => {
+  open = !open;
+  drawSteps();
+};
+
+function drawSteps() {
+  const visible = open && !!data?.ranked;
+  stepsButton.hidden = !data?.ranked;
+  stepsButton.textContent = open ? "Hide steps" : "Show steps";
+  steps.hidden = !visible;
+  steps.closest("aside").classList.toggle("showSteps", visible);
+  steps.textContent = "";
+  if (!visible) return;
+  for (const text of stepLines(data, hover)) {
+    const el = document.createElement(text[0] === "#" ? "h4" : "div");
+    el.textContent = text.replace(/^#/, "");
+    steps.appendChild(el);
+  }
+}
 
 export function setArrows(next) {
+  if (next?.fen !== data?.fen) pinned = null;
   data = next;
-  hover = null;
+  hover = pinned;
   render();
 }
 
@@ -40,6 +71,7 @@ const strength = (answer, line) =>
 function render() {
   svg.innerHTML = info.innerHTML = "";
   shown = [];
+  drawSteps();
   if (!data) return;
   const { tree, fen, sign } = data;
   const top = Math.max(...tree.map((l) => l.weight));
@@ -90,7 +122,7 @@ function describe(tree, fen, sign) {
     (info.appendChild(document.createElement("div")).textContent = text);
   if (hover?.green) {
     const line = tree.find((l) => l.move === hover.move);
-    add("If you play " + san(fen, line.move) + " (" + evalText(line, sign) + "):");
+    add("If " + (data.opponent ? data.opponent + " plays " : "you play ") + san(fen, line.move) + " (" + evalText(line, sign) + "):");
     line.answers.forEach((a) => add(san(line.fen, a.move) + "  " + evalText(a, -sign)));
   } else if (hover) {
     for (const line of tree) {
@@ -106,7 +138,7 @@ function describe(tree, fen, sign) {
         );
     }
   } else {
-    add("Your likely moves (hover an arrow for more):");
+    add((data.opponent ? data.opponent + "’s" : "Your") + " likely moves (hover an arrow for more):");
     tree.forEach((l) =>
       add(
         san(fen, l.move) + "  " + Math.round(l.weight * 100) + "%  " + evalText(l, sign),
@@ -132,8 +164,7 @@ function setHover(next) {
   render();
 }
 
-function point_at(event) {
-  if (!data || event.buttons) return;
+function arrowAt(event) {
   const box = boardEl.getBoundingClientRect();
   const x = ((event.clientX - box.left) / box.width) * 8;
   const y = ((event.clientY - box.top) / box.height) * 8;
@@ -143,13 +174,17 @@ function point_at(event) {
     const d = distance(x, y, a);
     if (d <= nearest) [best, nearest] = [a, d];
   }
-  setHover(best && { move: best.move, green: best.green });
+  return best && { move: best.move, green: best.green };
+}
+function point_at(event) {
+  if (data && !event.buttons) setHover(arrowAt(event) ?? pinned);
 }
 boardEl.parentElement.addEventListener("pointermove", point_at);
 boardEl.parentElement.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "touch")
-    point_at({ clientX: event.clientX, clientY: event.clientY });
+  if (!data) return;
+  pinned = arrowAt(event) ?? null;
+  setHover(pinned);
 });
 boardEl.parentElement.addEventListener("pointerleave", (event) => {
-  if (event.pointerType !== "touch") setHover(null);
+  if (event.pointerType !== "touch") setHover(pinned);
 });

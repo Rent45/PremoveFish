@@ -6,7 +6,7 @@ import { Chessground } from "https://cdn.jsdelivr.net/npm/@lichess-org/chessgrou
 import { setArrows } from "./visuals/arrows.js";
 import { fillHeaders, exportPgn } from "./Premovefish/pgn.js";
 import { createEngine } from "./Premovefish/engine.js";
-import { premoveRound, pickPremove, choose, STOPPED } from "./Premovefish/fish.js";
+import { premoveRound, pickPremove, choose, explain, STOPPED } from "./Premovefish/fish.js";
 
 const engine = createEngine(new Worker("Stockfish/stockfish-19-lite-single.js"));
 const game = new Chess();
@@ -157,6 +157,7 @@ function showExtras() {
       ? {
           fen: session.fen,
           tree: session.tree,
+          ranked: session.ranked,
           white: playerColor === "white",
           sign: playerColor === "white" ? 1 : -1,
         }
@@ -168,11 +169,13 @@ function showExtras() {
 let turns = {}; // half-move number of your move -> saved calculation
 let reviewing = null; // the turn on screen, or null during live play
 
-function saveTurn(current, locked, played) {
+function saveTurn(current, locked, played, outcome) {
   if (!current.tree) return;
   turns[current.ply] = {
     fen: current.fen,
     tree: current.tree,
+    ranked: current.ranked,
+    outcome,
     best: current.best,
     depth: current.depth,
     yours: game.history()[current.ply],
@@ -203,7 +206,8 @@ function showReview() {
   document.getElementById("eval").hidden = !settings.evalBar;
   showEval(turn.best);
   const { locked } = turn;
-  setArrows({ fen: turn.fen, tree: turn.tree, white: sign === 1, sign, locked });
+  const { fen, tree, ranked, outcome } = turn;
+  setArrows({ fen, tree, ranked, outcome, white: sign === 1, sign, locked });
 
   // The premove may be illegal after your move, so it is written as two squares
   const premove = locked ? locked.slice(0, 2) + "→" + locked.slice(2, 4) : "none";
@@ -296,7 +300,8 @@ async function fishMove() {
       move = picked.move;
       note = "Played a " + picked.kind + " (depth " + current.depth + ").";
     }
-    saveTurn(current, locked, note ?? "The premove was impossible.");
+    const outcome = explain(current.ranked ?? [], position, locked, settings.fallback);
+    saveTurn(current, locked, note ?? "The premove was impossible.", outcome);
   }
   if (!move) {
     const depth = settings.mode === "fixed" ? Number(settings.fixedDepth) : 12;

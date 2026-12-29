@@ -246,3 +246,33 @@ body {
 #reviewBar[hidden] { display: none; }
 #reviewBar button { letter-spacing: 1px; margin-bottom: 8px; }
 #reviewBar button { flex: 1; min-width: 0; }
+/* Title with the page switch on its right */
+header { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 8px; }
+header h1 { margin: 0; }
+.navButton { background: #4caf50; color: white; padding: 8px 14px; border-radius: 3px; text-decoration: none; }
+.navButton:hover { background: #45a049; }
+@media (min-width: 801px) and (min-height: 561px) {
+  body { padding: 10px 16px; }
+  main { --size: min(calc(100vw - 440px), calc(100vh - 72px), 720px); }
+  #boardColumn ~ aside { height: calc(var(--size) + 56px); }
+  #boardColumn { --size: inherit; }
+  main:has(#boardColumn) { --size: min(calc(100vw - 440px), calc(100vh - 128px), 720px); }
+}
+.player { height: 28px; line-height: 28px; font-weight: bold; }
+.player.toMove { background: #ffe58a; }
+/* Arena move list: highlighted moves have saved arrows */
+#log { margin: 0 0 10px; padding-left: 40px; }
+#log span { display: inline-block; width: 6em; }
+#log span.hasArrows { cursor: pointer; text-decoration: underline dotted; }
+#log span.reviewed { background: #ffe58a; }
+/* Steps */
+#stepsButton { font-size: small; letter-spacing: 1px; padding: 6px; margin-bottom: 6px; min-height: 0; }
+#stepsButton[hidden], #steps[hidden] { display: none; }
+#steps { flex: 1; min-height: 0; overflow-y: auto; background: white; border: 1px solid #ccc; padding: 6px 8px; font-size: small; }
+#steps h4 { margin: 10px 0 4px; }
+#steps h4:first-child { margin-top: 0; }
+aside.showSteps #history, aside.showSteps #log, aside.showSteps .scroll { display: none; }
+@media (max-width: 800px), (max-height: 560px) {
+  #steps { flex: none; max-height: 60vh; }
+  #boardColumn { width: var(--size); }
+}

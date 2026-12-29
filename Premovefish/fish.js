@@ -52,24 +52,31 @@ export async function premoveRound(fen, depth, options, engine, shouldStop) {
   // before knowing which one will be played
   const ranked = [];
   for (const move of candidates) {
-    const values = [];
+    const values = [], how = []; // how each value was obtained, for Steps
     for (const line of lines) {
       // Reuse a known score if we have one (`??` means "otherwise")
       let value = line.over ?? line.answers.find((a) => a.move === move)?.score;
+      let source = line.over !== undefined ? "game over" : "one of the top answers";
       if (value === undefined) {
+        source = "extra search";
         const game = after(line.fen, move);
-        if (!game)
+        if (!game) {
           value = line.answers[0].score; // illegal: a normal move gets played
-        else if (game.isGameOver()) value = game.isCheckmate() ? 1 : 0.5;
+          source = "impossible";
+        } else if (game.isGameOver()) {
+          value = game.isCheckmate() ? 1 : 0.5;
+          source = "game over";
+        }
         // The engine scores for the side to move (now the opponent), hence 1 - score
         else value = 1 - (await analyse(game.fen(), Math.max(1, depth - 1), 1))[0].score;
       }
       values.push(value);
+      how.push(source);
     }
     // Weighted average, pulled a quarter of the way towards the worst case
     const mean = values.reduce((sum, v, i) => sum + v * lines[i].weight, 0);
     const worst = Math.min(...values);
-    ranked.push({ move, value: mean - 0.25 * (mean - worst) });
+    ranked.push({ move, value: mean - 0.25 * (mean - worst), mean, worst, values, how });
   }
   ranked.sort((a, b) => b.value - a.value);
   return { ranked, tree: lines, best: replies[0] };
@@ -96,4 +103,20 @@ export function pickPremove(
   if (fallback !== "next") return null;
   const backup = ranked?.find((r) => after(position, r.move));
   return backup ? { move: backup.move, kind: "next-best premove" } : null;
+}
+
+// Says in words what happened to the locked premove once the reply was known
+export function explain(ranked, position, locked, fallback) {
+  const name = (m) => m.slice(0, 2) + "→" + m.slice(2, 4);
+  if (!locked) return ["No premove was available."];
+  if (after(position, locked)) return [name(locked) + " was legal, so it was played."];
+  const out = [name(locked) + " was impossible after the reply."];
+  if (fallback !== "next")
+    return [...out, "Setting: make a normal Stockfish move instead."];
+  for (const r of ranked) {
+    if (after(position, r.move))
+      return [...out, "Next-best legal premove: " + name(r.move) + ", played."];
+    if (r.move !== locked) out.push(name(r.move) + " was also impossible, skipped.");
+  }
+  return [...out, "No premove was legal, so a normal Stockfish move was made."];
 }
