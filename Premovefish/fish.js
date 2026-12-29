@@ -1,0 +1,93 @@
+// The premove logic. It knows nothing about the page, so both pages share it.
+// A "FEN" is a one-line text description of a position.
+
+import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
+
+// Thrown to abandon a round that is no longer wanted
+export const STOPPED = Symbol("stopped");
+
+// Plays a move like "e2e4" or "e7e8q". Returns the new position, or null if illegal.
+export function after(fen, uci) {
+  const game = new Chess(fen);
+  try {
+    game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  } catch {
+    return null;
+  }
+  return game;
+}
+
+// One full round at one depth. fen has the human to move.
+export async function premoveRound(fen, depth, options, engine, shouldStop) {
+  // A stopped search returns partial results, so check before and after
+  async function analyse(position, d, count) {
+    if (shouldStop()) throw STOPPED;
+    const lines = await engine.analyse(position, d, count);
+    if (shouldStop()) throw STOPPED;
+    return lines;
+  }
+
+  // 1. What will the human probably play?
+  const replies = await analyse(fen, depth, options.replies);
+  // "Softmax": turns scores into likelihoods. A smaller divisor than 0.05
+  // would concentrate even more weight on the best replies.
+  const raw = replies.map((r) => (options.equal ? 1 : Math.exp(r.score / 0.05)));
+  const total = raw.reduce((a, b) => a + b, 0);
+
+  // 2. The fish's best answers to each of those
+  // Each entry of `lines` is one branch: a reply and the answers to it
+  const lines = [];
+  const candidates = new Set();
+  for (const [i, reply] of replies.entries()) {
+    const game = after(fen, reply.move);
+    const line = { ...reply, weight: raw[i] / total, fen: game.fen(), answers: [] };
+    if (game.isGameOver()) line.over = game.isCheckmate() ? 0 : 0.5;
+    else line.answers = await analyse(line.fen, depth, 5);
+    line.answers.forEach((a) => candidates.add(a.move));
+    lines.push(line);
+  }
+
+  // 3. Score every candidate against every reply
+  // A candidate must be judged against ALL replies, because the fish commits
+  // before knowing which one will be played
+  const ranked = [];
+  for (const move of candidates) {
+    const values = [];
+    for (const line of lines) {
+      // Reuse a known score if we have one (`??` means "otherwise")
+      let value = line.over ?? line.answers.find((a) => a.move === move)?.score;
+      if (value === undefined) {
+        const game = after(line.fen, move);
+        if (!game)
+          value = line.answers[0].score; // illegal: a normal move gets played
+        else if (game.isGameOver()) value = game.isCheckmate() ? 1 : 0.5;
+        // The engine scores for the side to move (now the opponent), hence 1 - score
+        else value = 1 - (await analyse(game.fen(), Math.max(1, depth - 1), 1))[0].score;
+      }
+      values.push(value);
+    }
+    // Weighted average, pulled a quarter of the way towards the worst case
+    const mean = values.reduce((sum, v, i) => sum + v * lines[i].weight, 0);
+    const worst = Math.min(...values);
+    ranked.push({ move, value: mean - 0.25 * (mean - worst) });
+  }
+  ranked.sort((a, b) => b.value - a.value);
+  return { ranked, tree: lines, best: replies[0] };
+}
+
+export function choose(ranked, random) {
+  if (!random) return ranked[0]?.move;
+  // Roulette wheel: each move gets a slice. The 4th power favours good moves.
+  const weights = ranked.map((r) => r.value ** 4);
+  let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
+  return ranked.find((r, i) => (roll -= weights[i]) <= 0)?.move;
+}
+
+// Turns a finished premove calculation into the move to play, or null
+export function pickPremove(ranked, position, random, fallback) {
+  const move = choose(ranked ?? [], random);
+  if (move && after(position, move)) return { move, kind: "premove" };
+  if (fallback !== "next") return null;
+  const backup = ranked?.find((r) => after(position, r.move));
+  return backup ? { move: backup.move, kind: "next-best premove" } : null;
+}

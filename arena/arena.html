@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PremoveFish arena</title>
+    <link rel="icon" type="image/png" href="../Logo/BILKA.png" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.base.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.brown.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.cburnett.css"
+    />
+    <link rel="stylesheet" href="../visuals/style.css" />
+  </head>
+  <body>
+    <h1>Fish vs fish</h1>
+    <nav><a href="../index.html">Play against the fish</a></nav>
+    <!-- Board and match controls -->
+    <main>
+      <div id="boardWrap"><div id="board"></div></div>
+      <aside>
+        <p id="players"></p>
+        <p id="status" aria-live="polite">Press Start match.</p>
+        <p id="score">Fish A 0 : 0 Fish B</p>
+        <div id="log"></div>
+        <div id="buttons">
+          <button id="start">Start match</button><button id="pause">Pause</button><button id="export">Export PGN</button>
+        </div>
+        <div class="scroll">
+          <label
+            >Games<select id="count">
+              <option value="2" selected>2</option>
+              <option value="4">4</option>
+              <option value="8">8</option>
+              <option value="16">16</option>
+            </select></label
+          >
+          <label
+            >Delay between moves<select id="speed">
+              <option value="0">None</option>
+              <option value="300" selected>Short</option>
+              <option value="1000">Long</option>
+            </select></label
+          >
+          <fieldset>
+            <legend>Fish A: our baseline</legend>
+            <label
+              >Opponent replies<select id="Areplies">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+              </select></label
+            >
+            <label
+              >If the premove is illegal<select id="Afallback">
+                <option value="next" selected>Next-best premove</option>
+                <option value="normal">Normal Stockfish move</option>
+              </select></label
+            >
+            <label
+              >Weighting<select id="Aweighting">
+                <option value="likely" selected>By likelihood</option>
+                <option value="equal">Equal</option>
+              </select></label
+            >
+            <label
+              >Move choice<select id="Achoice">
+                <option value="best" selected>Best</option>
+                <option value="random">Weighted random</option>
+              </select></label
+            >
+            <label
+              >Depth<select id="Adepth">
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8" selected>8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13">13</option>
+                <option value="14">14</option>
+              </select></label
+            >
+          </fieldset>
+          <fieldset>
+            <legend>Fish B: original Premovefish</legend>
+            <label
+              >Opponent replies<select id="Breplies">
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select></label
+            >
+            <label
+              >If the premove is illegal<select id="Bfallback">
+                <option value="next">Next-best premove</option>
+                <option value="normal" selected>Normal Stockfish move</option>
+              </select></label
+            >
+            <label
+              >Weighting<select id="Bweighting">
+                <option value="likely" selected>By likelihood</option>
+                <option value="equal">Equal</option>
+              </select></label
+            >
+            <label
+              >Move choice<select id="Bchoice">
+                <option value="best" selected>Best</option>
+                <option value="random">Weighted random</option>
+              </select></label
+            >
+            <label
+              >Depth<select id="Bdepth">
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8" selected>8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13">13</option>
+                <option value="14">14</option>
+              </select></label
+            >
+          </fieldset>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="arena.js"></script>
+  </body>
+</html>

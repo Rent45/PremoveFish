@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PremoveFish</title>
+    <link rel="icon" type="image/png" href="Logo/BILKA.png" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.base.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.brown.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@lichess-org/chessground@10.5.0/assets/chessground.cburnett.css"
+    />
+    <link rel="stylesheet" href="visuals/style.css" />
+  </head>
+  <body>
+    <h1>PremoveFish</h1>
+    <nav><a href="arena/arena.html">Watch fish vs fish</a></nav>
+    <!-- Board on the left, controls on the right -->
+    <main>
+      <div id="boardWrap">
+        <div id="board"></div>
+        <svg id="arrows" viewBox="0 0 8 8"></svg>
+      </div>
+      <aside>
+        <p id="status" aria-live="polite"></p>
+        <p id="fishInfo"></p>
+        <div id="eval" hidden>
+          <div id="evalTrack" title="Black and white show each side’s chances">
+            <div id="evalFill"></div>
+          </div>
+          <span id="evalValue">0.00</span>
+        </div>
+        <div id="arrowInfo"></div>
+        <ol id="history"></ol>
+        <button id="reset">New game</button>
+        <div class="scroll">
+          <fieldset id="settings">
+            <legend>Settings</legend>
+            <label
+              >Play as<select id="color">
+                <option value="white" selected>White</option>
+                <option value="black">Black</option>
+                <option value="random">Random</option>
+              </select></label
+            >
+            <label
+              >Move choice<select id="choice">
+                <option value="best" selected>Best</option>
+                <option value="random">Weighted random</option>
+              </select></label
+            >
+            <label
+              >If the premove is illegal<select id="fallback">
+                <option value="next" selected>Next-best premove</option>
+                <option value="normal">Normal Stockfish move</option>
+              </select></label
+            >
+            <label
+              >Weighting<select id="weighting">
+                <option value="likely" selected>By likelihood</option>
+                <option value="equal">Equal</option>
+              </select></label
+            >
+            <label
+              >Opponent replies<select id="replies">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+              </select></label
+            >
+            <label
+              >Search depth<select id="mode">
+                <option value="think" selected>Think while I think</option>
+                <option value="fixed">Fixed depth</option>
+              </select></label
+            >
+            <label
+              >Depth cap<select id="depthCap">
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13">13</option>
+                <option value="14">14</option>
+                <option value="15">15</option>
+                <option value="16" selected>16</option>
+              </select></label
+            >
+            <label
+              >Fixed depth<select id="fixedDepth">
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10" selected>10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13">13</option>
+                <option value="14">14</option>
+                <option value="15">15</option>
+                <option value="16">16</option>
+              </select></label
+            >
+            <label
+              >Minimum depth<select id="minDepth">
+                <option value="0" selected>Off</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13">13</option>
+                <option value="14">14</option>
+                <option value="15">15</option>
+                <option value="16">16</option>
+              </select></label
+            >
+            <label>Evaluation bar<input type="checkbox" id="evalBar" /></label>
+            <label>Considered moves<input type="checkbox" id="considered" /></label>
+          </fieldset>
+        </div>
+        <div id="buttons">
+          <button id="helpButton">Help</button><button id="export">Export PGN</button>
+        </div>
+      </aside>
+    </main>
+    <!-- Pop-up windows -->
+    <dialog id="promotion">
+      <form method="dialog">
+        <p>Promote to:</p>
+        <button value="q">Queen</button>
+        <button value="r">Rook</button>
+        <button value="b">Bishop</button>
+        <button value="n">Knight</button>
+      </form>
+    </dialog>
+    <dialog id="help">
+      <h2>How PremoveFish works</h2>
+      <p>
+        While you think, the fish guesses your likely moves, works out its answers and
+        commits to one move <b>before seeing yours</b>. Surprise it!
+      </p>
+      <h3>The logic</h3>
+      <p>
+        It picks your most likely moves, finds its 5 best answers to each, and tests every
+        answer against all of your moves. It prefers moves that do well on average without
+        being disastrous in the worst case. Longer thinking means deeper calculation.
+      </p>
+      <h3>Settings</h3>
+      <ul>
+        <li><b>Play as:</b> your colour. A change mid-game applies to the next game.</li>
+        <li>
+          <b>Move choice:</b> the fish’s top move, or a random one that favours better
+          moves.
+        </li>
+        <li>
+          <b>If the premove is illegal:</b> try its next-best idea, or make a normal
+          Stockfish move.
+        </li>
+        <li>
+          <b>Weighting:</b> prepare mostly for your likely moves, or treat them all
+          equally.
+        </li>
+        <li><b>Opponent replies:</b> how many of your moves it prepares for.</li>
+        <li>
+          <b>Search depth:</b> “Think while I think” keeps going deeper until you move.
+          “Fixed depth” always calculates to the same depth, even if you wait.
+        </li>
+        <li>
+          <b>Depth cap / Fixed depth:</b> how far ahead it looks in each of those modes.
+        </li>
+        <li><b>Minimum depth:</b> stops you rushing it into a shallow move.</li>
+        <li>
+          <b>Evaluation bar:</b> who is better. A positive number favours White, in pawns.
+          M3 means mate in 3.
+        </li>
+        <li>
+          <b>Considered moves:</b> green arrows are your likely moves, red are the fish’s
+          answers. Stronger colour means more likely or better. Hover to focus on one.
+        </li>
+      </ul>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <!-- If a file is missing, say so instead of showing an empty page -->
+    <script>
+      function loadFailed() {
+        document.getElementById("status").textContent =
+          "The game did not load. Press F12 and check the Console for the missing file.";
+      }
+    </script>
+    <script type="module" src="main.js" onerror="loadFailed()"></script>
+  </body>
+</html>

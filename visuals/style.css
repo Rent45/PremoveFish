@@ -1,0 +1,240 @@
+/* Shared by both pages */
+body {
+  font-family: "Arial", sans-serif;
+  margin: 0;
+  padding: 16px;
+}
+h1 {
+  margin: 0 0 12px;
+  color: #333;
+  text-align: center;
+}
+main {
+  --size: min(calc(100vw - 440px), calc(100vh - 100px), 720px);
+  display: flex;
+  justify-content: center;
+  gap: 33px;
+}
+#board {
+  width: var(--size);
+  height: var(--size);
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  height: var(--size);
+  padding: 20px;
+  box-sizing: border-box;
+  background-color: #f4f4f4;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+#status {
+  margin: 0 0 10px;
+  color: #333;
+}
+/* Side panel contents */
+#history {
+  height: 110px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  margin: 0 0 10px;
+  padding: 8px 8px 8px 40px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+}
+#history li span {
+  display: inline-block;
+  width: 6em;
+}
+button {
+  flex-shrink: 0;
+  width: 100%;
+  font-size: larger;
+  letter-spacing: 4px;
+  background-color: #4caf50;
+  color: white;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+button:hover {
+  background-color: #45a049;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+legend {
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 10px;
+}
+label {
+  display: block;
+  cursor: pointer;
+  margin-bottom: 5px;
+  color: #333;
+}
+select {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin: 5px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+}
+select:disabled {
+  opacity: 0.4;
+}
+input[type="checkbox"] {
+  margin-left: 8px;
+}
+
+#fishInfo {
+  margin: 0 0 10px;
+  min-height: 1.2em;
+  font-size: small;
+}
+#eval {
+  width: 100%;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+/* Arrow layer and evaluation bar */
+#boardWrap {
+  position: relative;
+  align-self: flex-start;
+}
+#arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+#eval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+#eval[hidden] {
+  display: none;
+}
+#evalTrack {
+  flex: 1;
+  height: 14px;
+  background: #000;
+  border: 1px solid #777;
+}
+#evalFill {
+  width: 50%;
+  height: 100%;
+  background: #fff;
+}
+#arrowInfo {
+  max-height: 110px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  font-size: small;
+  white-space: pre;
+  margin-bottom: 6px;
+}
+#buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+#buttons button {
+  margin: 0;
+  letter-spacing: 1px;
+}
+dialog {
+  max-width: 600px;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  line-height: 1.4;
+}
+#buttons button {
+  flex: 1;
+  min-width: 0;
+}
+#history {
+  height: 80px;
+}
+#arrowInfo {
+  max-height: 90px;
+}
+nav {
+  text-align: center;
+  margin-bottom: 8px;
+}
+#log {
+  height: 90px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #ccc;
+  padding: 6px;
+  font-size: small;
+  margin-bottom: 10px;
+}
+#players,
+#score {
+  margin: 0 0 8px;
+  font-weight: bold;
+}
+main {
+  --size: min(calc(100vw - 440px), calc(100vh - 125px), 720px);
+}
+
+/* Phones and narrow windows: panel goes under the board */
+@media (max-width: 800px), (max-height: 560px) {
+  body {
+    padding: 8px;
+  }
+  h1 {
+    font-size: 1.4em;
+    margin-bottom: 4px;
+  }
+  main {
+    --size: min(calc(100vw - 16px), calc(100vh - 16px));
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  #boardWrap {
+    align-self: center;
+  }
+  aside {
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+  }
+  .scroll {
+    flex: none;
+    overflow: visible;
+  }
+  select,
+  button {
+    min-height: 44px;
+  }
+}
+html,
+body {
+  overflow-x: hidden;
+}
